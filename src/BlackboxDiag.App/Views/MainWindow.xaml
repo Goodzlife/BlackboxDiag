@@ -1,0 +1,518 @@
+<Window x:Class="BlackboxDiag.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
+        xmlns:vm="clr-namespace:BlackboxDiag.App.ViewModels"
+        xmlns:conv="clr-namespace:BlackboxDiag.App.Converters"
+        mc:Ignorable="d"
+        Title="BlackboxDiag — Hardware Diagnostics &amp; Blackbox Telemetry"
+        Width="1260" Height="820" MinWidth="1040" MinHeight="680"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AppBackgroundBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        FontFamily="Segoe UI Variable Display, Segoe UI, Noto Sans Thai, sans-serif">
+
+  <Window.Resources>
+    <conv:IntEqualsToVisibilityConverter x:Key="IntEqualsToVis" />
+    <conv:BoolToActiveTextConverter x:Key="BoolToActiveText" />
+  </Window.Resources>
+
+  <Grid Margin="24,18,24,20">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <!-- =================================================================== -->
+    <!-- TOP MINIMAL 2026 HEADER BAR                                         -->
+    <!-- =================================================================== -->
+    <Grid Grid.Row="0" Margin="0,0,0,18">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+
+      <!-- Brand & Live Blackbox Pill -->
+      <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+        <Border Width="38" Height="38" CornerRadius="11" Background="{DynamicResource AccentPrimaryBrush}" Margin="0,0,12,0">
+          <TextBlock Text="B" Foreground="White" FontSize="19" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="BlackboxDiag" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+          <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+            <Ellipse Width="7" Height="7" Fill="{DynamicResource StatusHealthyBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <TextBlock Text="{Binding TelemetrySourceBadge}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Text="  •  " FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" />
+            <TextBlock Text="{Binding BlackboxSizeLabel}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+
+      <!-- Clean Segmented Navigation (3 Views Only — Simple & Calm) -->
+      <Border Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+              Background="{DynamicResource SurfaceSubtleBrush}"
+              BorderBrush="{DynamicResource BorderHairlineBrush}" BorderThickness="1"
+              CornerRadius="12" Padding="4">
+        <StackPanel Orientation="Horizontal">
+          <RadioButton Content="ภาพรวมและทดสอบ" Style="{StaticResource NavTabRadioStyle}"
+                       IsChecked="True" Command="{Binding SelectTabCommand}" CommandParameter="0" />
+          <RadioButton Content="วิเคราะห์สาเหตุเครื่องดับ" Style="{StaticResource NavTabRadioStyle}"
+                       Command="{Binding SelectTabCommand}" CommandParameter="1" />
+          <RadioButton Content="กล่องดำและระบบ" Style="{StaticResource NavTabRadioStyle}"
+                       Command="{Binding SelectTabCommand}" CommandParameter="2" />
+        </StackPanel>
+      </Border>
+
+      <!-- Right Quick Actions -->
+      <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button Content="{Binding ThemeButtonLabel}" Style="{StaticResource SecondaryButtonStyle}"
+                Command="{Binding ToggleThemeCommand}" Margin="0,0,10,0" />
+        <Button Command="{Binding ToggleAllStressCommand}">
+          <Button.Style>
+            <Style TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+              <Setter Property="Content" Value="เริ่ม Stress Test ทั้งหมด" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding IsAnyStressRunning}" Value="True">
+                  <Setter Property="Background" Value="{DynamicResource StatusCriticalBrush}" />
+                  <Setter Property="Content" Value="หยุด Stress Test ทั้งหมด" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Button.Style>
+        </Button>
+      </StackPanel>
+    </Grid>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 0: REAL-TIME TELEMETRY HUD & STRESS CONTROLS (FR-01, FR-03, FR-06) -->
+    <!-- =================================================================== -->
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                  Visibility="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsToVis}, ConverterParameter=0}">
+      <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Row 1: 4 Calm Bento Telemetry KPI Cards -->
+        <UniformGrid Grid.Row="0" Columns="4" Margin="-7,0,-7,16">
+          <!-- CPU Card -->
+          <Border Style="{StaticResource BentoCardStyle}" Margin="7,0">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,10">
+                <TextBlock Text="CPU Telemetry" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource AccentPrimarySoftBrush}" CornerRadius="6" Padding="7,2">
+                  <TextBlock Text="{Binding VCoreVolts, StringFormat=VCore {0:F3}V}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentPrimaryBrush}" />
+                </Border>
+              </DockPanel>
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                <TextBlock Text="{Binding CpuTempC, StringFormat={}{0:F1}}" FontSize="34" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
+                <TextBlock Text="°C" FontSize="16" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Bottom" Margin="3,0,0,6" />
+              </StackPanel>
+              <ProgressBar Style="{StaticResource ModernProgressBarStyle}" Value="{Binding CpuLoadPercent}" Maximum="100" Margin="0,12,0,8" />
+              <DockPanel>
+                <TextBlock Text="{Binding CpuLoadPercent, StringFormat=โหลดประมวลผล {0:F1}%}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" Text="{Binding CpuFanRpm, StringFormat={}{0} RPM}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+              </DockPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- GPU Card -->
+          <Border Style="{StaticResource BentoCardStyle}" Margin="7,0">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,10">
+                <TextBlock Text="GPU Telemetry" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource AccentTealSoftBrush}" CornerRadius="6" Padding="7,2">
+                  <TextBlock Text="{Binding GpuFanRpm, StringFormat={}{0} RPM}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentTealBrush}" />
+                </Border>
+              </DockPanel>
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                <TextBlock Text="{Binding GpuTempC, StringFormat={}{0:F1}}" FontSize="34" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
+                <TextBlock Text="°C" FontSize="16" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Bottom" Margin="3,0,0,6" />
+              </StackPanel>
+              <ProgressBar Style="{StaticResource ModernProgressBarStyle}" Foreground="{DynamicResource AccentTealBrush}" Value="{Binding GpuLoadPercent}" Maximum="100" Margin="0,12,0,8" />
+              <DockPanel>
+                <TextBlock Text="{Binding GpuLoadPercent, StringFormat=โหลดการ์ดจอ {0:F1}%}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" Text="เกณฑ์ตัดไฟ 95°C" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+              </DockPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- PSU Voltage Rails Card -->
+          <Border Style="{StaticResource BentoCardStyle}" Margin="7,0">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,10">
+                <TextBlock Text="แรงดันไฟ PSU (+12V Rail)" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" />
+              </DockPanel>
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                <TextBlock Text="{Binding Rail12VVolts, StringFormat={}{0:F2}}" FontSize="34" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
+                <TextBlock Text="V" FontSize="16" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Bottom" Margin="3,0,0,6" />
+              </StackPanel>
+              <TextBlock Text="{Binding Rail12VStatusText}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource StatusHealthyBrush}" Margin="0,8,0,8" />
+              <UniformGrid Columns="2">
+                <TextBlock Text="{Binding Rail5VVolts, StringFormat=+5V: {0:F2}V}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Text="{Binding Rail33VVolts, StringFormat=+3.3V: {0:F2}V}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+              </UniformGrid>
+            </StackPanel>
+          </Border>
+
+          <!-- Memory Card -->
+          <Border Style="{StaticResource BentoCardStyle}" Margin="7,0">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,10">
+                <TextBlock Text="หน่วยความจำ (RAM)" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource StatusHealthySoftBrush}" CornerRadius="6" Padding="7,2">
+                  <TextBlock Text="{Binding RamBitFlipErrorCount, StringFormat=Bit-Flip: {0}}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource StatusHealthyBrush}" />
+                </Border>
+              </DockPanel>
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                <TextBlock Text="{Binding MemoryUsagePercent, StringFormat={}{0:F1}}" FontSize="34" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
+                <TextBlock Text="%" FontSize="16" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Bottom" Margin="3,0,0,6" />
+              </StackPanel>
+              <ProgressBar Style="{StaticResource ModernProgressBarStyle}" Value="{Binding MemoryUsagePercent}" Maximum="100" Margin="0,12,0,8" />
+              <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}">
+                <Run Text="ใช้งาน " />
+                <Run Text="{Binding MemoryUsedGb, StringFormat={}{0:F1}}" />
+                <Run Text=" / " />
+                <Run Text="{Binding MemoryTotalGb, StringFormat={}{0:F0} GB}" />
+              </TextBlock>
+            </StackPanel>
+          </Border>
+        </UniformGrid>
+
+        <!-- Row 2: LiveCharts2 Rolling 60-Second Temperature Graph (FR-06) -->
+        <Border Grid.Row="1" Style="{StaticResource BentoCardStyle}" Margin="0,0,0,16">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="270" />
+            </Grid.RowDefinitions>
+
+            <DockPanel Grid.Row="0" Margin="0,0,0,12">
+              <StackPanel>
+                <TextBlock Text="กราฟอุณหภูมิแบบเรียลไทม์ (Rolling 60 วินาที)" FontSize="15" FontWeight="SemiBold" />
+                <TextBlock Text="อัปเดตทุก 1,000 ms แบบ Non-blocking พร้อมบันทึก Flush-Safe Blackbox อัตโนมัติ" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+              </StackPanel>
+              <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Background="{DynamicResource AccentPrimarySoftBrush}" CornerRadius="8" Padding="10,4" Margin="0,0,8,0">
+                  <TextBlock Text="● CPU Temp" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentPrimaryBrush}" />
+                </Border>
+                <Border Background="{DynamicResource AccentTealSoftBrush}" CornerRadius="8" Padding="10,4" Margin="0,0,8,0">
+                  <TextBlock Text="● GPU Temp" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentTealBrush}" />
+                </Border>
+                <Border Background="{DynamicResource StatusCriticalSoftBrush}" CornerRadius="8" Padding="10,4">
+                  <TextBlock Text="--- เกณฑ์วิกฤต 95°C" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource StatusCriticalBrush}" />
+                </Border>
+              </StackPanel>
+            </DockPanel>
+
+            <lvc:CartesianChart Grid.Row="1"
+                                Series="{Binding TemperatureSeries}"
+                                XAxes="{Binding XAxes}"
+                                YAxes="{Binding YAxes}"
+                                Sections="{Binding ThresholdSections}"
+                                AnimationsSpeed="00:00:00.200" />
+          </Grid>
+        </Border>
+
+        <!-- Row 3: Modular 1-Click Stress Test Controls (FR-03) -->
+        <Border Grid.Row="2" Style="{StaticResource BentoCardStyle}">
+          <StackPanel>
+            <DockPanel Margin="0,0,0,14">
+              <StackPanel>
+                <TextBlock Text="ชุดคำสั่งจำลองภาระงาน (Stress Test Engines)" FontSize="15" FontWeight="SemiBold" />
+                <TextBlock Text="เลือกเปิดทดสอบแยกทีละโมดูลได้ทันที — ข้อมูลทุกวินาทีจะถูก Flush ลงดิสก์เพื่อใช้วิเคราะห์หากเครื่องดับ" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+              </StackPanel>
+              <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
+                         Text="{Binding BlackboxLastFlushLabel}" FontSize="12" Foreground="{DynamicResource StatusHealthyBrush}" FontWeight="Medium" />
+            </DockPanel>
+
+            <UniformGrid Columns="4" Margin="-6,0">
+              <!-- CPU AVX/SIMD -->
+              <Button Style="{StaticResource StressToggleButtonStyle}" Margin="6,0"
+                      Command="{Binding ToggleStressModuleCommand}" CommandParameter="CpuAvxSimd">
+                <StackPanel>
+                  <DockPanel>
+                    <TextBlock Text="CPU AVX/SIMD" FontSize="13.5" FontWeight="SemiBold" />
+                    <Ellipse DockPanel.Dock="Right" Width="9" Height="9" HorizontalAlignment="Right" VerticalAlignment="Center">
+                      <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                          <Setter Property="Fill" Value="{DynamicResource TextMutedBrush}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsCpuStressRunning}" Value="True">
+                              <Setter Property="Fill" Value="{DynamicResource AccentPrimaryBrush}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Ellipse.Style>
+                    </Ellipse>
+                  </DockPanel>
+                  <TextBlock Text="Floating-Point Worker" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,8" />
+                  <TextBlock Text="{Binding CpuStressMetric}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource AccentPrimaryBrush}" />
+                  <TextBlock Text="{Binding IsCpuStressRunning, Converter={StaticResource BoolToActiveText}}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+              </Button>
+
+              <!-- RAM Pattern Inversion & Bit-Flip -->
+              <Button Style="{StaticResource StressToggleButtonStyle}" Margin="6,0"
+                      Command="{Binding ToggleStressModuleCommand}" CommandParameter="RamBitFlip">
+                <StackPanel>
+                  <DockPanel>
+                    <TextBlock Text="RAM Bit-Flip Verify" FontSize="13.5" FontWeight="SemiBold" />
+                    <Ellipse DockPanel.Dock="Right" Width="9" Height="9" HorizontalAlignment="Right" VerticalAlignment="Center">
+                      <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                          <Setter Property="Fill" Value="{DynamicResource TextMutedBrush}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsRamStressRunning}" Value="True">
+                              <Setter Property="Fill" Value="{DynamicResource AccentPrimaryBrush}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Ellipse.Style>
+                    </Ellipse>
+                  </DockPanel>
+                  <TextBlock Text="Buffer Pattern Inversion" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,8" />
+                  <TextBlock Text="{Binding RamStressMetric}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource AccentPrimaryBrush}" />
+                  <TextBlock Text="{Binding IsRamStressRunning, Converter={StaticResource BoolToActiveText}}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+              </Button>
+
+              <!-- GPU DirectX Compute Shaders -->
+              <Button Style="{StaticResource StressToggleButtonStyle}" Margin="6,0"
+                      Command="{Binding ToggleStressModuleCommand}" CommandParameter="GpuDirectXCompute">
+                <StackPanel>
+                  <DockPanel>
+                    <TextBlock Text="GPU DirectX Compute" FontSize="13.5" FontWeight="SemiBold" />
+                    <Ellipse DockPanel.Dock="Right" Width="9" Height="9" HorizontalAlignment="Right" VerticalAlignment="Center">
+                      <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                          <Setter Property="Fill" Value="{DynamicResource TextMutedBrush}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsGpuStressRunning}" Value="True">
+                              <Setter Property="Fill" Value="{DynamicResource AccentTealBrush}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Ellipse.Style>
+                    </Ellipse>
+                  </DockPanel>
+                  <TextBlock Text="HLSL Compute Shaders" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,8" />
+                  <TextBlock Text="{Binding GpuStressMetric}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource AccentTealBrush}" />
+                  <TextBlock Text="{Binding IsGpuStressRunning, Converter={StaticResource BoolToActiveText}}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+              </Button>
+
+              <!-- Storage Multi-threaded I/O Burst -->
+              <Button Style="{StaticResource StressToggleButtonStyle}" Margin="6,0"
+                      Command="{Binding ToggleStressModuleCommand}" CommandParameter="StorageIoBurst">
+                <StackPanel>
+                  <DockPanel>
+                    <TextBlock Text="Storage I/O Burst" FontSize="13.5" FontWeight="SemiBold" />
+                    <Ellipse DockPanel.Dock="Right" Width="9" Height="9" HorizontalAlignment="Right" VerticalAlignment="Center">
+                      <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                          <Setter Property="Fill" Value="{DynamicResource TextMutedBrush}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsStorageStressRunning}" Value="True">
+                              <Setter Property="Fill" Value="{DynamicResource AccentPrimaryBrush}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Ellipse.Style>
+                    </Ellipse>
+                  </DockPanel>
+                  <TextBlock Text="Multi-threaded WriteThrough" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,8" />
+                  <TextBlock Text="{Binding StorageStressMetric}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource AccentPrimaryBrush}" />
+                  <TextBlock Text="{Binding IsStorageStressRunning, Converter={StaticResource BoolToActiveText}}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+              </Button>
+            </UniformGrid>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </ScrollViewer>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 1: POST-MORTEM & CORRELATION ANALYZER (FR-04, FR-05)           -->
+    <!-- =================================================================== -->
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                  Visibility="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsToVis}, ConverterParameter=1}">
+      <StackPanel>
+        <!-- Diagnosis Verdict Hero Card -->
+        <Border Style="{StaticResource BentoCardStyle}" Margin="0,0,0,16">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Margin="0,0,20,0">
+              <TextBlock Text="ผลการวินิจฉัยอัตโนมัติ (Correlation Engine)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentPrimaryBrush}" />
+              <TextBlock Text="{Binding DiagnosisTitle}" FontSize="22" FontWeight="SemiBold" Margin="0,6,0,6" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding DiagnosisSummary}" FontSize="13.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
+              <Border Background="{DynamicResource SurfaceSubtleBrush}" CornerRadius="10" Padding="14,10">
+                <StackPanel>
+                  <TextBlock Text="ข้อเสนอแนะเชิงวิศวกรรม:" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                  <TextBlock Text="{Binding DiagnosisRecommendation}" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                </StackPanel>
+              </Border>
+              <TextBlock Text="{Binding DiagnosisLastAnalyzed}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,10,0,0" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" VerticalAlignment="Top">
+              <Button Content="สแกนประวัติเครื่องดับใหม่" Style="{StaticResource PrimaryButtonStyle}"
+                      Command="{Binding RunPostMortemScanCommand}" Margin="0,0,0,10" />
+              <Button Content="ส่งออกรายงาน (JSON)" Style="{StaticResource SecondaryButtonStyle}"
+                      Command="{Binding ExportDiagnosticReportCommand}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- Empirical Evidence Split -->
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+
+          <!-- Left: Minidump & Last Telemetry -->
+          <Border Grid.Column="0" Style="{StaticResource BentoCardStyle}">
+            <StackPanel>
+              <TextBlock Text="หลักฐานเชิงประจักษ์ (Empirical Evidence)" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12" />
+
+              <TextBlock Text="WinDbg Minidump Analysis (.dmp)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+              <Border Background="{DynamicResource SurfaceSubtleBrush}" CornerRadius="10" Padding="12,10" Margin="0,6,0,14">
+                <TextBlock Text="{Binding MinidumpSummary}" FontSize="12.5" TextWrapping="Wrap" />
+              </Border>
+
+              <TextBlock Text="ค่าเซนเซอร์ Blackbox วินาทีสุดท้ายก่อนดับ" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+              <Border Background="{DynamicResource SurfaceSubtleBrush}" CornerRadius="10" Padding="12,10" Margin="0,6,0,14">
+                <TextBlock Text="{Binding LastTelemetryBeforeCrashText}" FontSize="12.5" TextWrapping="Wrap" />
+              </Border>
+
+              <TextBlock Text="สรุปบันทึกหลักฐานทั้งหมด" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6" />
+              <ItemsControl ItemsSource="{Binding EmpiricalEvidenceItems}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding StringFormat=• {0}}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <!-- Right: Windows Event Log (41, 1001, 18, 19) -->
+          <Border Grid.Column="2" Style="{StaticResource BentoCardStyle}">
+            <StackPanel>
+              <TextBlock Text="Windows Event Log (ID 41, 1001, 18, 19)" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12" />
+              <ItemsControl ItemsSource="{Binding RecentCrashEvents}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Background="{DynamicResource SurfaceSubtleBrush}" CornerRadius="10" Padding="12,10" Margin="0,0,0,8">
+                      <StackPanel>
+                        <DockPanel>
+                          <TextBlock Text="{Binding EventId, StringFormat=Event ID {0}}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource StatusCriticalBrush}" />
+                          <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" Text="{Binding ProviderName}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding Message}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" MaxHeight="36" TextWrapping="Wrap" Margin="0,4,0,0" />
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 2: BLACKBOX ROLLING CSV & SYSTEM NFR (FR-02 & NFR)             -->
+    <!-- =================================================================== -->
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                  Visibility="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsToVis}, ConverterParameter=2}">
+      <StackPanel>
+        <!-- System Readiness & NFR Overhead -->
+        <UniformGrid Columns="2" Margin="-8,0,-8,16">
+          <Border Style="{StaticResource BentoCardStyle}" Margin="8,0">
+            <StackPanel>
+              <TextBlock Text="Flush-Safe Blackbox Storage (Rolling 50 MB CSV)" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10" />
+              <TextBlock Text="{Binding BlackboxFilePath}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+              <ProgressBar Style="{StaticResource ModernProgressBarStyle}" Value="{Binding BlackboxSizePercent}" Maximum="100" Margin="0,0,0,8" />
+              <DockPanel Margin="0,0,0,12">
+                <TextBlock Text="{Binding BlackboxSizeLabel}" FontSize="12.5" FontWeight="Medium" />
+                <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" Text="{Binding BlackboxLinesWritten, StringFormat=บันทึกแล้ว {0:N0} แถว (WriteThrough)}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+              </DockPanel>
+              <Button Content="เปิดโฟลเดอร์ไฟล์ Blackbox CSV" Style="{StaticResource SecondaryButtonStyle}"
+                      HorizontalAlignment="Left" Command="{Binding OpenBlackboxFolderCommand}" />
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource BentoCardStyle}" Margin="8,0">
+            <StackPanel>
+              <TextBlock Text="ความพร้อมของระบบและ CrashControl (NFR)" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10" />
+              <Grid Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                  <TextBlock Text="โหมด Crash Dump:" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" />
+                  <TextBlock Text="{Binding CrashDumpModeText}" FontSize="12.5" FontWeight="Medium" Margin="0,2,0,8" />
+                  <TextBlock Text="การใช้ CPU ของแอป (เป้า &lt;1%):" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" />
+                  <TextBlock Text="{Binding AppCpuOverheadText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource StatusHealthyBrush}" Margin="0,2,0,0" />
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                  <TextBlock Text="รีบูตอัตโนมัติเมื่อจอฟ้า:" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" />
+                  <TextBlock Text="{Binding AutoRebootStatusText}" FontSize="12.5" FontWeight="Medium" Margin="0,2,0,8" />
+                  <TextBlock Text="การใช้ RAM ของแอป (เป้า &lt;80MB):" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" />
+                  <TextBlock Text="{Binding AppRamOverheadText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource StatusHealthyBrush}" Margin="0,2,0,0" />
+                </StackPanel>
+              </Grid>
+              <StackPanel Orientation="Horizontal">
+                <Button Content="ตั้งค่า CrashControl (Minidump) อัตโนมัติ" Style="{StaticResource PrimaryButtonStyle}"
+                        Command="{Binding ApplyCrashControlSettingsCommand}" />
+                <TextBlock Text="{Binding ActionFeedbackMessage}" VerticalAlignment="Center" Margin="12,0,0,0"
+                           FontSize="12" Foreground="{DynamicResource AccentPrimaryBrush}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </UniformGrid>
+
+        <!-- Live Rolling CSV Tail Table -->
+        <Border Style="{StaticResource BentoCardStyle}">
+          <StackPanel>
+            <TextBlock Text="บันทึก Telemetry ล่าสุดที่ Flush ลงดิสก์ (Unbuffered CSV Tail)" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12" />
+            <DataGrid ItemsSource="{Binding RecentBlackboxRows}"
+                      AutoGenerateColumns="False"
+                      IsReadOnly="True"
+                      HeadersVisibility="Column"
+                      GridLinesVisibility="Horizontal"
+                      Background="Transparent"
+                      RowBackground="Transparent"
+                      Foreground="{DynamicResource TextPrimaryBrush}"
+                      BorderThickness="0"
+                      MaxHeight="300">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="เวลา" Binding="{Binding TimeLocal}" Width="90" />
+                <DataGridTextColumn Header="CPU Temp" Binding="{Binding CpuTemp}" Width="95" />
+                <DataGridTextColumn Header="GPU Temp" Binding="{Binding GpuTemp}" Width="95" />
+                <DataGridTextColumn Header="CPU Load" Binding="{Binding CpuLoad}" Width="90" />
+                <DataGridTextColumn Header="+12V Rail" Binding="{Binding Rail12V}" Width="95" />
+                <DataGridTextColumn Header="VCore" Binding="{Binding VCore}" Width="95" />
+                <DataGridTextColumn Header="RAM %" Binding="{Binding MemoryPct}" Width="85" />
+                <DataGridTextColumn Header="Stress Active" Binding="{Binding StressTag}" Width="*" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</Window>

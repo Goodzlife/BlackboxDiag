@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+desktop/node_modules/
+
+# Build & Installer Artifacts (published via GitHub Releases v1.0.0)
+/dist/
+*.dmg
+*.dmg.blockmap
+*.exe
+*.exe.blockmap
+*.nsis.7z
+/dist/**/*.app/
+bin/
+obj/
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vs/
+.vscode/
+*.user
+*.suo
+*.log
+npm-debug.log*
+
+# Generated iconset scratch
+desktop/build/icon.iconset/

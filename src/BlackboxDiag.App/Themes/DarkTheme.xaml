@@ -1,0 +1,28 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- 2026 "Nordic Slate" Dark Palette — Eye-friendly soft charcoal, zero harsh pure-black glare -->
+  <SolidColorBrush x:Key="AppBackgroundBrush" Color="#11141B" />
+  <SolidColorBrush x:Key="SurfaceCardBrush" Color="#181D27" />
+  <SolidColorBrush x:Key="SurfaceSubtleBrush" Color="#202634" />
+  <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#283042" />
+  <SolidColorBrush x:Key="BorderHairlineBrush" Color="#293142" />
+
+  <SolidColorBrush x:Key="TextPrimaryBrush" Color="#ECF0F8" />
+  <SolidColorBrush x:Key="TextSecondaryBrush" Color="#9BA6BC" />
+  <SolidColorBrush x:Key="TextMutedBrush" Color="#6F7B93" />
+
+  <!-- Calm Luminous Accents -->
+  <SolidColorBrush x:Key="AccentPrimaryBrush" Color="#6C8CFF" />
+  <SolidColorBrush x:Key="AccentPrimarySoftBrush" Color="#1E2845" />
+  <SolidColorBrush x:Key="AccentTealBrush" Color="#2DD4BF" />
+  <SolidColorBrush x:Key="AccentTealSoftBrush" Color="#153233" />
+
+  <SolidColorBrush x:Key="StatusHealthyBrush" Color="#4ADE80" />
+  <SolidColorBrush x:Key="StatusHealthySoftBrush" Color="#152E22" />
+  <SolidColorBrush x:Key="StatusWarningBrush" Color="#FBBF24" />
+  <SolidColorBrush x:Key="StatusWarningSoftBrush" Color="#332814" />
+  <SolidColorBrush x:Key="StatusCriticalBrush" Color="#F87171" />
+  <SolidColorBrush x:Key="StatusCriticalSoftBrush" Color="#381A1D" />
+
+  <Color x:Key="CardShadowColor">#2A000000</Color>
+</ResourceDictionary>

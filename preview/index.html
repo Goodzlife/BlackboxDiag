@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BlackboxDiag — 2026 Modern Hardware Diagnostics & Blackbox HUD</title>
+  <style>
+    :root {
+      /* 2026 "Calm Precision" Porcelain Light — Low-glare, high-clarity */
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --surface-subtle: #eef1f6;
+      --surface-hover: #e5eaf2;
+      --border: #e3e8f0;
+      --text: #151923;
+      --text-secondary: #5b657a;
+      --text-muted: #8892a6;
+
+      --accent: #3b63f6;
+      --accent-soft: #ebf0ff;
+      --teal: #0d9488;
+      --teal-soft: #e6f7f5;
+
+      --ok: #15803d;
+      --ok-soft: #e8f8ee;
+      --warn: #b45309;
+      --warn-soft: #fef4e6;
+      --crit: #dc2626;
+      --crit-soft: #fdecec;
+
+      --shadow: 0 2px 12px rgba(15, 23, 42, 0.045), 0 1px 2px rgba(15, 23, 42, 0.03);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    [data-theme="dark"] {
+      /* 2026 "Nordic Slate" Dark — Soft charcoal, zero harsh pure-black glare */
+      --bg: #11141b;
+      --surface: #181d27;
+      --surface-subtle: #202634;
+      --surface-hover: #283042;
+      --border: #283142;
+      --text: #ecf0f8;
+      --text-secondary: #9ba6bc;
+      --text-muted: #6f7b93;
+
+      --accent: #6c8cff;
+      --accent-soft: rgba(108, 140, 255, 0.14);
+      --teal: #2dd4bf;
+      --teal-soft: rgba(45, 212, 191, 0.13);
+
+      --ok: #4ade80;
+      --ok-soft: rgba(74, 222, 128, 0.13);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.14);
+      --crit: #f87171;
+      --crit-soft: rgba(248, 113, 113, 0.15);
+
+      --shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable", "Noto Sans Thai", "Inter", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.25s ease, color 0.25s ease;
+      padding: 22px 28px 36px;
+    }
+
+    .app-shell {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    /* Top Minimal Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), #5b7cfa);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+      box-shadow: 0 4px 12px rgba(59, 99, 246, 0.25);
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+    }
+
+    .brand-sub {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 1px;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--ok);
+      box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.4);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.45); }
+      70% { box-shadow: 0 0 0 7px rgba(21, 128, 61, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(21, 128, 61, 0); }
+    }
+
+    /* Segmented 3-Tab Nav */
+    .nav-tabs {
+      display: inline-flex;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: 14px;
+      gap: 4px;
+    }
+
+    .nav-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+      padding: 8px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .nav-tab:hover { color: var(--text); background: var(--surface-hover); }
+    .nav-tab.active {
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Buttons */
+    .actions { display: flex; align-items: center; gap: 10px; }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 550;
+      padding: 9px 15px;
+      border-radius: 11px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .btn:hover { background: var(--surface-hover); }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn-primary:hover { filter: brightness(1.06); background: var(--accent); }
+
+    .btn-danger {
+      background: var(--crit);
+      border-color: transparent;
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn-danger:hover { filter: brightness(1.06); background: var(--crit); }
+
+    /* Bento Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+      transition: background 0.25s ease, border-color 0.25s ease;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .kpi-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .kpi-label {
+      font-size: 12.5px;
+      font-weight: 550;
+      color: var(--text-secondary);
+    }
+
+    .pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+    }
+    .pill-blue { background: var(--accent-soft); color: var(--accent); }
+    .pill-teal { background: var(--teal-soft); color: var(--teal); }
+    .pill-ok { background: var(--ok-soft); color: var(--ok); }
+    .pill-warn { background: var(--warn-soft); color: var(--warn); }
+    .pill-crit { background: var(--crit-soft); color: var(--crit); }
+
+    .kpi-value-row {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    .kpi-value {
+      font-size: 34px;
+      font-weight: 650;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+    }
+
+    .kpi-unit {
+      font-size: 15px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .progress-track {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      overflow: hidden;
+      margin: 13px 0 9px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width 0.35s ease, background 0.25s ease;
+    }
+    .progress-fill.teal { background: var(--teal); }
+    .progress-fill.warn { background: var(--warn); }
+    .progress-fill.crit { background: var(--crit); }
+
+    .kpi-foot {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* Chart Card */
+    .chart-card { margin-bottom: 18px; }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .section-title { font-size: 15.5px; font-weight: 650; letter-spacing: -0.01em; }
+    .section-sub { font-size: 12.5px; color: var(--text-secondary); margin-top: 2px; }
+
+    .legend { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .chart-wrap {
+      position: relative;
+      height: 255px;
+      width: 100%;
+    }
+    canvas#tempChart { width: 100%; height: 100%; display: block; }
+
+    /* Stress Grid */
+    .stress-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .stress-card {
+      text-align: left;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 15px 16px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.18s ease;
+      position: relative;
+    }
+    .stress-card:hover { background: var(--surface-hover); transform: translateY(-1px); }
+    .stress-card.running {
+      background: var(--surface);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .stress-card.running.teal-accent {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px var(--teal-soft);
+    }
+
+    .stress-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .stress-name { font-size: 14px; font-weight: 650; }
+    .stress-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--text-muted);
+      transition: all 0.2s ease;
+    }
+    .stress-card.running .stress-dot {
+      background: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-soft);
+    }
+    .stress-card.running.teal-accent .stress-dot {
+      background: var(--teal);
+      box-shadow: 0 0 0 4px var(--teal-soft);
+    }
+
+    .stress-desc { font-size: 11.5px; color: var(--text-secondary); margin-bottom: 10px; }
+    .stress-metric { font-size: 12.5px; font-weight: 600; color: var(--accent); }
+    .stress-card.teal-accent .stress-metric { color: var(--teal); }
+    .stress-hint { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+    /* Views visibility */
+    .view { display: none; animation: fadeIn 0.2s ease; }
+    .view.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Post-Mortem View */
+    .scenario-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    .scenario-chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 550;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.16s ease;
+    }
+    .scenario-chip:hover { color: var(--text); border-color: var(--accent); }
+    .scenario-chip.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+
+    .verdict-card {
+      margin-bottom: 18px;
+      border-left: 4px solid var(--ok);
+    }
+    .verdict-card.critical { border-left-color: var(--crit); }
+    .verdict-card.warning { border-left-color: var(--warn); }
+
+    .verdict-title { font-size: 21px; font-weight: 700; margin: 6px 0 6px; letter-spacing: -0.015em; }
+    .verdict-summary { font-size: 13.5px; color: var(--text-secondary); margin-bottom: 14px; max-width: 820px; }
+
+    .rec-box {
+      background: var(--surface-subtle);
+      border-radius: 12px;
+      padding: 13px 16px;
+      font-size: 13px;
+    }
+    .rec-box strong { display: block; font-size: 12px; color: var(--text); margin-bottom: 3px; }
+    .rec-box span { color: var(--text-secondary); }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .evidence-block {
+      background: var(--surface-subtle);
+      border-radius: 11px;
+      padding: 12px 14px;
+      font-size: 12.5px;
+      margin: 6px 0 14px;
+      color: var(--text);
+    }
+
+    .event-item {
+      background: var(--surface-subtle);
+      border-radius: 11px;
+      padding: 11px 14px;
+      margin-bottom: 10px;
+    }
+    .event-item-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+    .event-item-msg { font-size: 12px; color: var(--text-secondary); }
+
+    /* Table */
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    th {
+      text-align: left;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+    tr:last-child td { border-bottom: none; }
+    td.strong { color: var(--text); font-weight: 600; }
+
+    .nfr-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 12px 0 14px;
+    }
+    .nfr-tile {
+      background: var(--surface-subtle);
+      border-radius: 11px;
+      padding: 11px 13px;
+    }
+    .nfr-tile label { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 3px; }
+    .nfr-tile span { font-size: 13px; font-weight: 600; }
+
+    @media (max-width: 980px) {
+      .kpi-grid, .stress-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      body { padding: 14px; }
+      .kpi-grid, .stress-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">B</div>
+        <div>
+          <div class="brand-title">BlackboxDiag</div>
+          <div class="brand-sub">
+            <span class="live-dot"></span>
+            <span>Ring-0 Telemetry (1,000 ms)</span>
+            <span>•</span>
+            <span id="topCsvSize" class="tabular">0.12 / 50 MB CSV</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist">
+        <button class="nav-tab active" data-view="overview">ภาพรวมและทดสอบ</button>
+        <button class="nav-tab" data-view="postmortem">วิเคราะห์สาเหตุเครื่องดับ</button>
+        <button class="nav-tab" data-view="blackbox">กล่องดำและระบบ</button>
+      </nav>
+
+      <div class="actions">
+        <button class="btn" id="themeToggleBtn">โหมดมืด</button>
+        <button class="btn btn-primary" id="masterStressBtn">เริ่ม Stress Test ทั้งหมด</button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: OVERVIEW HUD -->
+    <main id="view-overview" class="view active">
+      <section class="kpi-grid">
+        <!-- CPU -->
+        <div class="card">
+          <div class="kpi-head">
+            <span class="kpi-label">CPU Telemetry</span>
+            <span class="pill pill-blue tabular" id="vcorePill">VCore 0.960V</span>
+          </div>
+          <div class="kpi-value-row">
+            <span class="kpi-value tabular" id="cpuTempVal">44.2</span>
+            <span class="kpi-unit">°C</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="cpuLoadBar" style="width: 14%"></div></div>
+          <div class="kpi-foot tabular">
+            <span id="cpuLoadText">โหลดประมวลผล 14.0%</span>
+            <span id="cpuFanText">1,120 RPM</span>
+          </div>
+        </div>
+
+        <!-- GPU -->
+        <div class="card">
+          <div class="kpi-head">
+            <span class="kpi-label">GPU Telemetry</span>
+            <span class="pill pill-teal tabular" id="gpuFanPill">1,050 RPM</span>
+          </div>
+          <div class="kpi-value-row">
+            <span class="kpi-value tabular" id="gpuTempVal">41.5</span>
+            <span class="kpi-unit">°C</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill teal" id="gpuLoadBar" style="width: 8%"></div></div>
+          <div class="kpi-foot tabular">
+            <span id="gpuLoadText">โหลดการ์ดจอ 8.0%</span>
+            <span>เกณฑ์ตัดไฟ 95°C</span>
+          </div>
+        </div>
+
+        <!-- PSU Rails -->
+        <div class="card">
+          <div class="kpi-head">
+            <span class="kpi-label">แรงดันไฟ PSU (+12V Rail)</span>
+            <span class="pill pill-ok" id="psuStatusPill">เสถียร</span>
+          </div>
+          <div class="kpi-value-row">
+            <span class="kpi-value tabular" id="rail12Val">12.04</span>
+            <span class="kpi-unit">V</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="rail12Bar" style="width: 84%"></div></div>
+          <div class="kpi-foot tabular">
+            <span id="rail5Text">+5V: 5.01V</span>
+            <span id="rail33Text">+3.3V: 3.31V</span>
+          </div>
+        </div>
+
+        <!-- RAM -->
+        <div class="card">
+          <div class="kpi-head">
+            <span class="kpi-label">หน่วยความจำ (RAM)</span>
+            <span class="pill pill-ok tabular" id="bitFlipPill">Bit-Flip: 0</span>
+          </div>
+          <div class="kpi-value-row">
+            <span class="kpi-value tabular" id="ramPctVal">31.2</span>
+            <span class="kpi-unit">%</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="ramBar" style="width: 31%"></div></div>
+          <div class="kpi-foot tabular">
+            <span id="ramUsedText">ใช้งาน 10.0 / 32 GB</span>
+            <span>XMP / JEDEC</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ROLLING 60s TEMPERATURE CHART -->
+      <section class="card chart-card">
+        <div class="section-head">
+          <div>
+            <div class="section-title">กราฟอุณหภูมิแบบเรียลไทม์ (Rolling 60 วินาที)</div>
+            <div class="section-sub">อัปเดตทุก 1,000 ms แบบ Non-blocking UI พร้อม Flush ลงไฟล์ Blackbox CSV อัตโนมัติ</div>
+          </div>
+          <div class="legend">
+            <span class="pill pill-blue">● CPU Temp (°C)</span>
+            <span class="pill pill-teal">● GPU Temp (°C)</span>
+            <span class="pill pill-crit">--- เกณฑ์วิกฤต 95°C</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="tempChart"></canvas>
+        </div>
+      </section>
+
+      <!-- STRESS TEST MODULES -->
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <div class="section-title">ชุดคำสั่งจำลองภาระงาน (Stress Test Engines — FR-03)</div>
+            <div class="section-sub">คลิกเปิด/ปิดแยกโมดูลได้ทันที — สังเกตการตอบสนองของอุณหภูมิ โหลด และแรงดันไฟบนกราฟด้านบน</div>
+          </div>
+          <span class="pill pill-ok tabular" id="flushBadge">WriteThrough • Flushed just now</span>
+        </div>
+
+        <div class="stress-grid">
+          <button class="stress-card" data-stress="cpu">
+            <div class="stress-top">
+              <span class="stress-name">CPU AVX/SIMD</span>
+              <span class="stress-dot"></span>
+            </div>
+            <div class="stress-desc">AVX2 + FMA Floating-Point Worker</div>
+            <div class="stress-metric tabular" id="metric-cpu">Standby</div>
+            <div class="stress-hint" id="hint-cpu">พร้อมเริ่ม • กดเพื่อทดสอบ</div>
+          </button>
+
+          <button class="stress-card" data-stress="ram">
+            <div class="stress-top">
+              <span class="stress-name">RAM Bit-Flip Verify</span>
+              <span class="stress-dot"></span>
+            </div>
+            <div class="stress-desc">Buffer Pattern Inversion (0xAA/0x55)</div>
+            <div class="stress-metric tabular" id="metric-ram">Standby</div>
+            <div class="stress-hint" id="hint-ram">พร้อมเริ่ม • กดเพื่อทดสอบ</div>
+          </button>
+
+          <button class="stress-card teal-accent" data-stress="gpu">
+            <div class="stress-top">
+              <span class="stress-name">GPU DirectX Compute</span>
+              <span class="stress-dot"></span>
+            </div>
+            <div class="stress-desc">DirectX 11 HLSL Compute Shaders</div>
+            <div class="stress-metric tabular" id="metric-gpu">Standby</div>
+            <div class="stress-hint" id="hint-gpu">พร้อมเริ่ม • กดเพื่อทดสอบ</div>
+          </button>
+
+          <button class="stress-card" data-stress="storage">
+            <div class="stress-top">
+              <span class="stress-name">Storage I/O Burst</span>
+              <span class="stress-dot"></span>
+            </div>
+            <div class="stress-desc">Multi-threaded WriteThrough I/O</div>
+            <div class="stress-metric tabular" id="metric-storage">Standby</div>
+            <div class="stress-hint" id="hint-storage">พร้อมเริ่ม • กดเพื่อทดสอบ</div>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- VIEW 2: POST-MORTEM & CORRELATION ENGINE -->
+    <main id="view-postmortem" class="view">
+      <div class="scenario-bar">
+        <span style="font-size:12px; color:var(--text-muted); font-weight:600;">จำลองสถานการณ์ SRS Heuristics Matrix:</span>
+        <button class="scenario-chip active" data-scenario="healthy">ปกติ (Healthy)</button>
+        <button class="scenario-chip" data-scenario="thermal">Thermal Cutoff (≥95°C + ID 41)</button>
+        <button class="scenario-chip" data-scenario="psu">PSU +12V Drop (&lt;11.40V + ID 41)</button>
+        <button class="scenario-chip" data-scenario="ram">RAM Bit-Flip / WHEA 18-19</button>
+        <button class="scenario-chip" data-scenario="driver">BSOD ID 1001 (nvlddmkm.sys)</button>
+      </div>
+
+      <section class="card verdict-card" id="verdictCard">
+        <div class="section-head" style="margin-bottom:6px;">
+          <div>
+            <span class="pill pill-ok" id="verdictBadge">SYSTEM STABLE</span>
+            <h2 class="verdict-title" id="verdictTitle">System Stable — ไม่พบความผิดปกติหรือประวัติเครื่องดับวิกฤต</h2>
+          </div>
+          <div class="actions">
+            <button class="btn" id="exportReportBtn">ส่งออกรายงาน (JSON)</button>
+          </div>
+        </div>
+        <p class="verdict-summary" id="verdictSummary"></p>
+        <div class="rec-box">
+          <strong>ข้อเสนอแนะเชิงวิศวกรรม (Recommended Action):</strong>
+          <span id="verdictRec"></span>
+        </div>
+      </section>
+
+      <div class="two-col">
+        <section class="card">
+          <div class="section-title" style="margin-bottom:12px;">หลักฐานเชิงประจักษ์ (Empirical Evidence)</div>
+          <div class="kpi-label">WinDbg Engine Minidump Analysis (.dmp)</div>
+          <div class="evidence-block tabular" id="pmMinidump"></div>
+
+          <div class="kpi-label">ค่าเซนเซอร์ Blackbox วินาทีสุดท้ายก่อนดับ</div>
+          <div class="evidence-block tabular" id="pmLastTelemetry"></div>
+
+          <div class="kpi-label" style="margin-bottom:6px;">รายการหลักฐานที่ตรวจพบ</div>
+          <ul id="pmEvidenceList" style="padding-left:18px; font-size:12.5px; color:var(--text-secondary); display:grid; gap:6px;"></ul>
+        </section>
+
+        <section class="card">
+          <div class="section-title" style="margin-bottom:12px;">Windows Event Log (ID 41, 1001, 18, 19)</div>
+          <div id="pmEventsList"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- VIEW 3: BLACKBOX & SYSTEM NFR -->
+    <main id="view-blackbox" class="view">
+      <div class="two-col" style="margin-bottom:18px;">
+        <section class="card">
+          <div class="section-title">Flush-Safe Blackbox Storage (Rolling 50 MB CSV)</div>
+          <div class="section-sub" style="margin-bottom:10px;">C:\ProgramData\BlackboxDiag\BlackboxLogs\telemetry_blackbox.csv</div>
+          <div class="progress-track"><div class="progress-fill" id="csvSizeBar" style="width: 4%"></div></div>
+          <div class="kpi-foot tabular" style="margin-bottom:14px;">
+            <span id="csvSizeDetail">0.12 / 50 MB</span>
+            <span id="csvRowsCount">60 แถว • WriteThrough + Flush(true)</span>
+          </div>
+          <button class="btn" id="downloadCsvBtn">ดาวน์โหลดไฟล์ Blackbox CSV ตัวอย่าง</button>
+        </section>
+
+        <section class="card">
+          <div class="section-title">ความพร้อมของระบบและ CrashControl (NFR)</div>
+          <div class="nfr-grid">
+            <div class="nfr-tile">
+              <label>สิทธิ์การทำงาน (UAC Manifest)</label>
+              <span style="color:var(--ok);">requireAdministrator ✓</span>
+            </div>
+            <div class="nfr-tile">
+              <label>Registry CrashControl</label>
+              <span style="color:var(--ok);">Minidump (3) + No AutoReboot (0) ✓</span>
+            </div>
+            <div class="nfr-tile">
+              <label>CPU Overhead (เป้า &lt; 1%)</label>
+              <span class="tabular" style="color:var(--ok);">0.24%</span>
+            </div>
+            <div class="nfr-tile">
+              <label>RAM Overhead (เป้า &lt; 80 MB)</label>
+              <span class="tabular" style="color:var(--ok);">41.8 MB</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <div class="section-title">บันทึก Telemetry ล่าสุดที่ Flush ลงดิสก์ (Unbuffered CSV Tail)</div>
+            <div class="section-sub">อัปเดตทุก 1,000 ms — พร้อมใช้งานวิเคราะห์ย้อนหลังทันทีแม้เครื่องไฟตัดกะทันหัน</div>
+          </div>
+          <span class="pill pill-blue">FileOptions.WriteThrough</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>เวลา</th>
+                <th>CPU Temp</th>
+                <th>GPU Temp</th>
+                <th>CPU Load</th>
+                <th>+12V Rail</th>
+                <th>VCore</th>
+                <th>RAM %</th>
+                <th>Active Stress</th>
+              </tr>
+            </thead>
+            <tbody id="blackboxTableBody" class="tabular"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // Live Telemetry & Stress Engine Interactive Preview (Mirrors C# WPF Engine)
+    // =========================================================================
+    const state = {
+      theme: 'light',
+      stress: { cpu: false, ram: false, gpu: false, storage: false },
+      cpuTemp: 44.2,
+      gpuTemp: 41.5,
+      cpuLoad: 12.0,
+      gpuLoad: 6.0,
+      vcore: 0.96,
+      rail12: 12.04,
+      rail5: 5.01,
+      rail33: 3.31,
+      cpuFan: 1120,
+      gpuFan: 1050,
+      ramUsed: 10.0,
+      ramTotal: 32.0,
+      bitFlips: 0,
+      totalRows: 60,
+      csvBytes: 124800,
+      history: [],
+      scenario: 'healthy'
+    };
+
+    const SCENARIOS = {
+      healthy: {
+        severity: 'normal',
+        badge: 'SYSTEM STABLE',
+        badgeClass: 'pill-ok',
+        title: 'System Stable — ไม่พบความผิดปกติหรือประวัติเครื่องดับวิกฤต',
+        summary: 'ไม่พบเหตุการณ์เครื่องดับกะทันหัน (Event ID 41), จอฟ้า BSOD (1001), WHEA (18/19) หรืออาการ RAM Bit-Flip ในช่วง 7 วันที่ผ่านมา',
+        rec: 'ระบบฮาร์ดแวร์ทำงานปกติ สามารถสั่งรัน Stress Test จากหน้า Dashboard เพื่อทดสอบเสถียรภาพภายใต้ภาระงานสูงสุดได้ทันที',
+        minidump: 'ไม่พบไฟล์ Minidump (.dmp) ใน C:\\Windows\\Minidump',
+        lastTelemetry: 'เวลาล่าสุด • CPU 44.5°C • GPU 41.2°C • +12V 12.04V • VCore 0.960V • Bit-Flips: 0',
+        evidence: [
+          'Blackbox CSV Flush ปกติทุก 1,000 ms (WriteThrough Active)',
+          'ไม่พบ Critical Event ID 41 / 1001 / 18 / 19 ใน Windows System Event Log'
+        ],
+        events: []
+      },
+      thermal: {
+        severity: 'critical',
+        badge: 'THERMAL PROTECTION TRIGGERED',
+        badgeClass: 'pill-crit',
+        title: 'Thermal Protection Triggered — ระบบตัดไฟฉุกเฉินจากความร้อนสูง',
+        summary: 'เครื่องดับวูบทันที (Event ID 41) โดยข้อมูล Blackbox วินาทีสุดท้ายพบอุณหภูมิ CPU สูงถึง 98.4°C (เกินเกณฑ์วิกฤต ≥ 95.0°C)',
+        rec: 'ระบบตัดไฟฉุกเฉินเพื่อป้องกันฮาร์ดแวร์เสียหาย ให้ตรวจสอบซิลิโคนระบายความร้อน การหมุนของพัดลม CPU หรือการทำงานของปั๊มน้ำ AIO',
+        minidump: 'ไม่พบไฟล์ Minidump (เครื่องตัดไฟระดับฮาร์ดแวร์ก่อน Windows เขียน Dump)',
+        lastTelemetry: 'เวลา 14:32:09 • CPU 98.4°C (CRITICAL ≥ 95°C) • GPU 74.1°C • +12V 11.96V • VCore 1.348V • Active: CPU+GPU',
+        evidence: [
+          'Blackbox Last Telemetry (14:32:09): CPU 98.4°C เกินเกณฑ์ Thermal Cutoff 95.0°C',
+          'Windows Event ID 41 (Microsoft-Windows-Kernel-Power) — ระบบรีบูตโดยไม่ปิดเครื่องปกติ',
+          'แรงดันราง +12V อยู่ที่ 11.96V (ปกติ) จึงตัดประเด็นปัญหา PSU ออกได้ชัดเจน'
+        ],
+        events: [
+          { id: 41, provider: 'Microsoft-Windows-Kernel-Power', time: '2026-11-29 14:32:10', msg: 'The system has rebooted without cleanly shutting down first. This error could be caused if the system stopped responding, crashed, or lost power unexpectedly.' }
+        ]
+      },
+      psu: {
+        severity: 'critical',
+        badge: 'POWER SUPPLY FAILURE',
+        badgeClass: 'pill-crit',
+        title: 'Power Supply Failure / Transient Drop — แรงดันไฟราง +12V ตกต่ำ',
+        summary: 'เครื่องดับวูบทันที (Event ID 41) แม้อุณหภูมิอยู่ในเกณฑ์ปกติ (CPU 69.2°C / GPU 67.5°C) แต่แรงดันราง +12V ตกต่ำเหลือ 11.18V (ต่ำกว่ามาตรฐาน 11.40V)',
+        rec: 'PSU จ่ายกระแสไม่ไหวเมื่อมีการดึงโหลดสูง (Transient Spike) หรือสายไฟ 24-pin / 8-pin PCIe หลวม แนะนำตรวจสอบขั้วต่อและทดสอบเปลี่ยน PSU กำลังวัตต์สูงขึ้น',
+        minidump: 'ไม่พบไฟล์ Minidump (PSU ตัดไฟ OCP/UVP ทันที)',
+        lastTelemetry: 'เวลา 16:08:44 • CPU 69.2°C • GPU 67.5°C • +12V 11.18V (DROP < 11.40V) • +5V 4.94V • Active: CPU+GPU',
+        evidence: [
+          'Blackbox Last Telemetry (16:08:44): ราง +12V ตกลงเหลือ 11.18V ขณะดึงโหลดเต็มที่ (เกณฑ์ต่ำสุด 11.40V)',
+          'อุณหภูมิ CPU/GPU ปกติ (< 70°C) ไม่ใช่ปัญหาความร้อนสะสม',
+          'Windows Event ID 41 (Microsoft-Windows-Kernel-Power) ยืนยันอาการไฟดับกะทันหัน'
+        ],
+        events: [
+          { id: 41, provider: 'Microsoft-Windows-Kernel-Power', time: '2026-11-29 16:08:45', msg: 'Kernel-Power Critical: Sudden power loss during combined CPU/GPU load.' }
+        ]
+      },
+      ram: {
+        severity: 'critical',
+        badge: 'RAM / MEMORY CONTROLLER FAULT',
+        badgeClass: 'pill-crit',
+        title: 'RAM / Memory Controller Fault — ความผิดปกติของแรมหรือคอนโทรลเลอร์',
+        summary: 'ตรวจพบข้อผิดพลาดบิตพลิก (Bit-Flip) ใน RAM Stress Worker Buffer จำนวน 4 ครั้ง ร่วมกับ Windows WHEA Hardware Error (Event ID 18/19)',
+        rec: 'มีอาการบิตพลิก (Bit-Flip) แนะนำตรวจสอบความเข้ากันได้ของโปรไฟล์ XMP/EXPO ลดความเร็วบัสแรมกลับเป็นค่า JEDEC มาตรฐาน และทดสอบถอดสลับแถวแรมทีละแถว',
+        minidump: 'C:\\Windows\\Minidump\\112926-09112-01.dmp • BugCheck 0x0000001A (MEMORY_MANAGEMENT)',
+        lastTelemetry: 'เวลา 19:15:22 • CPU 63.1°C • GPU 48.0°C • +12V 12.01V • RAM Bit-Flips: 4 (CRITICAL) • Active: RAM',
+        evidence: [
+          'RAM Pattern Inversion Worker ตรวจพบ Bit-Flip 4 ครั้งระหว่างรอบตรวจสอบ 0xAA/0x55',
+          'Windows Event ID 19 (WHEA-Logger): Corrected Hardware Error (Memory Hierarchy)',
+          'Windows Event ID 18 (WHEA-Logger): Fatal Machine Check Exception'
+        ],
+        events: [
+          { id: 18, provider: 'Microsoft-Windows-WHEA-Logger', time: '2026-11-29 19:15:23', msg: 'A fatal hardware error has occurred. Reported by component: Processor Core / Memory Controller.' },
+          { id: 19, provider: 'Microsoft-Windows-WHEA-Logger', time: '2026-11-29 19:15:18', msg: 'A corrected hardware error has occurred. Error Type: Cache Hierarchy / Memory Bus.' }
+        ]
+      },
+      driver: {
+        severity: 'critical',
+        badge: 'DRIVER CONFLICT / CORRUPTION',
+        badgeClass: 'pill-crit',
+        title: 'Driver Conflict / Corruption — ไดรเวอร์ขัดแย้งหรือเสียหาย',
+        summary: 'ตรวจพบจอฟ้า BSOD (Event ID 1001) ร่วมกับไฟล์ Minidump ที่ชี้เป้าไปยังไดรเวอร์ nvlddmkm.sys (BugCheck 0x00000116 — VIDEO_TDR_FAILURE)',
+        rec: 'ตัวไดรเวอร์ nvlddmkm.sys ประมวลผลผิดพลาด แนะนำให้ใช้ DDU (Display Driver Uninstaller) คลีนไดรเวอร์ใน Safe Mode แล้วติดตั้งเวอร์ชันเสถียร (WHQL) ใหม่',
+        minidump: 'C:\\Windows\\Minidump\\112926-10234-01.dmp • BugCheck 0x00000116 (VIDEO_TDR_FAILURE) • Offending Driver: nvlddmkm.sys [WinDbg SDK]',
+        lastTelemetry: 'เวลา 21:04:17 • CPU 61.8°C • GPU 71.2°C • +12V 11.99V • Bit-Flips: 0 • Active: GPU',
+        evidence: [
+          'WinDbg Engine (!analyze -v) ชี้เป้า IMAGE_NAME: nvlddmkm.sys (BugCheck 0x116 VIDEO_TDR_FAILURE)',
+          'Windows Event ID 1001 (BugCheck / WER): The computer has rebooted from a bugcheck.',
+          'ค่าเซนเซอร์ความร้อนและไฟ +12V อยู่ในเกณฑ์ปกติ ยืนยันว่าเป็นปัญหาฝั่งไดรเวอร์'
+        ],
+        events: [
+          { id: 1001, provider: 'Microsoft-Windows-WER-SystemErrorReporting', time: '2026-11-29 21:04:19', msg: 'The computer has rebooted from a bugcheck. The bugcheck was: 0x00000116 (nvlddmkm.sys). A dump was saved in C:\\Windows\\Minidump\\112926-10234-01.dmp.' }
+        ]
+      }
+    };
+
+    // Seed initial 60s rolling history
+    const nowMs = Date.now();
+    for (let i = 59; i >= 0; i--) {
+      const t = new Date(nowMs - i * 1000);
+      state.history.push({
+        time: formatTime(t),
+        cpuTemp: +(43.5 + Math.sin(i * 0.15) * 1.4 + (Math.random() - 0.5) * 0.8).toFixed(1),
+        gpuTemp: +(40.8 + Math.cos(i * 0.12) * 1.1 + (Math.random() - 0.5) * 0.6).toFixed(1),
+        cpuLoad: +(10 + Math.random() * 8).toFixed(1),
+        rail12: +(12.04 + (Math.random() - 0.5) * 0.02).toFixed(2),
+        vcore: +(0.955 + (Math.random() - 0.5) * 0.015).toFixed(3),
+        memPct: +(31.0 + (Math.random() - 0.5) * 0.5).toFixed(1),
+        stress: 'None'
+      });
+    }
+
+    function formatTime(d) {
+      return d.toTimeString().slice(0, 8);
+    }
+
+    function getActiveStressLabel() {
+      const list = [];
+      if (state.stress.cpu) list.push('CPU');
+      if (state.stress.ram) list.push('RAM');
+      if (state.stress.gpu) list.push('GPU');
+      if (state.stress.storage) list.push('STORAGE');
+      return list.length ? list.join('+') : 'None';
+    }
+
+    function tickTelemetry() {
+      const targetCpuTemp = state.stress.cpu ? 86.5 : 44.5;
+      const targetGpuTemp = state.stress.gpu ? 81.0 : 41.2;
+
+      state.cpuTemp += (targetCpuTemp - state.cpuTemp) * 0.18 + (Math.random() - 0.5) * 1.1;
+      state.gpuTemp += (targetGpuTemp - state.gpuTemp) * 0.16 + (Math.random() - 0.5) * 0.9;
+
+      state.cpuLoad = state.stress.cpu ? 97.4 + Math.random() * 2.5 : 9.0 + Math.random() * 9.0;
+      state.gpuLoad = state.stress.gpu ? 96.2 + Math.random() * 3.6 : 5.0 + Math.random() * 6.0;
+      state.vcore = state.stress.cpu ? 1.328 + (Math.random() - 0.5) * 0.014 : 0.955 + (Math.random() - 0.5) * 0.018;
+
+      const droop = (state.stress.cpu ? 0.14 : 0) + (state.stress.gpu ? 0.19 : 0);
+      state.rail12 = 12.06 - droop + (Math.random() - 0.5) * 0.025;
+      state.rail5 = 5.02 - droop * 0.05 + (Math.random() - 0.5) * 0.01;
+      state.rail33 = 3.31 - droop * 0.03 + (Math.random() - 0.5) * 0.008;
+
+      state.cpuFan = Math.round(960 + Math.max(0, state.cpuTemp - 40) * 34 + (Math.random() - 0.5) * 40);
+      state.gpuFan = Math.round(state.stress.gpu ? 2240 + (Math.random() - 0.5) * 60 : 1040 + (Math.random() - 0.5) * 30);
+
+      const targetRam = state.stress.ram ? 22.4 : 10.1;
+      state.ramUsed += (targetRam - state.ramUsed) * 0.28 + (Math.random() - 0.5) * 0.12;
+      const memPct = (state.ramUsed / state.ramTotal) * 100;
+
+      const row = {
+        time: formatTime(new Date()),
+        cpuTemp: +state.cpuTemp.toFixed(1),
+        gpuTemp: +state.gpuTemp.toFixed(1),
+        cpuLoad: +Math.min(100, state.cpuLoad).toFixed(1),
+        rail12: +state.rail12.toFixed(2),
+        vcore: +state.vcore.toFixed(3),
+        memPct: +memPct.toFixed(1),
+        stress: getActiveStressLabel()
+      };
+
+      state.history.push(row);
+      if (state.history.length > 60) state.history.shift();
+      state.totalRows++;
+      state.csvBytes += 118;
+
+      updateDashboardUI(row);
+      drawChart();
+    }
+
+    function updateDashboardUI(row) {
+      document.getElementById('cpuTempVal').textContent = row.cpuTemp.toFixed(1);
+      document.getElementById('gpuTempVal').textContent = row.gpuTemp.toFixed(1);
+      document.getElementById('vcorePill').textContent = `VCore ${row.vcore.toFixed(3)}V`;
+      document.getElementById('cpuLoadBar').style.width = `${row.cpuLoad}%`;
+      document.getElementById('cpuLoadText').textContent = `โหลดประมวลผล ${row.cpuLoad.toFixed(1)}%`;
+      document.getElementById('cpuFanText').textContent = `${state.cpuFan.toLocaleString()} RPM`;
+
+      document.getElementById('gpuFanPill').textContent = `${state.gpuFan.toLocaleString()} RPM`;
+      document.getElementById('gpuLoadBar').style.width = `${state.gpuLoad.toFixed(0)}%`;
+      document.getElementById('gpuLoadText').textContent = `โหลดการ์ดจอ ${state.gpuLoad.toFixed(1)}%`;
+
+      document.getElementById('rail12Val').textContent = row.rail12.toFixed(2);
+      document.getElementById('rail5Text').textContent = `+5V: ${state.rail5.toFixed(2)}V`;
+      document.getElementById('rail33Text').textContent = `+3.3V: ${state.rail33.toFixed(2)}V`;
+      const railPct = Math.max(10, Math.min(100, ((row.rail12 - 11.0) / 1.2) * 100));
+      document.getElementById('rail12Bar').style.width = `${railPct}%`;
+
+      document.getElementById('ramPctVal').textContent = row.memPct.toFixed(1);
+      document.getElementById('ramBar').style.width = `${row.memPct}%`;
+      document.getElementById('ramUsedText').textContent = `ใช้งาน ${state.ramUsed.toFixed(1)} / ${state.ramTotal} GB`;
+
+      const mb = state.csvBytes / (1024 * 1024);
+      document.getElementById('topCsvSize').textContent = `${mb.toFixed(2)} / 50 MB CSV`;
+      document.getElementById('csvSizeDetail').textContent = `${mb.toFixed(2)} / 50 MB`;
+      document.getElementById('csvSizeBar').style.width = `${Math.max(2, (mb / 50) * 100)}%`;
+      document.getElementById('csvRowsCount').textContent = `${state.totalRows.toLocaleString()} แถว • WriteThrough + Flush(true)`;
+      document.getElementById('flushBadge').textContent = `WriteThrough • Flushed ${row.time}`;
+
+      // Stress card live metrics
+      document.getElementById('metric-cpu').textContent = state.stress.cpu
+        ? `${(412 + Math.random() * 26).toFixed(1)} GFLOPS • 16 threads`
+        : 'Standby';
+      document.getElementById('metric-ram').textContent = state.stress.ram
+        ? `${(44.2 + Math.random() * 3.5).toFixed(1)} GB/s • 0 bit errors`
+        : 'Standby';
+      document.getElementById('metric-gpu').textContent = state.stress.gpu
+        ? `${(148 + Math.random() * 14).toFixed(0)} disp/s • D3D11 cs_5_0`
+        : 'Standby';
+      document.getElementById('metric-storage').textContent = state.stress.storage
+        ? `${(2180 + Math.random() * 240).toFixed(0)} MB/s • 4 threads`
+        : 'Standby';
+
+      // Update Blackbox CSV tail table (latest 12 rows)
+      const tbody = document.getElementById('blackboxTableBody');
+      const recent = state.history.slice(-12).reverse();
+      tbody.innerHTML = recent.map(r => `
+        <tr>
+          <td class="strong">${r.time}</td>
+          <td style="color:${r.cpuTemp >= 85 ? 'var(--crit)' : 'var(--text)'}; font-weight:600;">${r.cpuTemp.toFixed(1)}°C</td>
+          <td>${r.gpuTemp.toFixed(1)}°C</td>
+          <td>${r.cpuLoad.toFixed(0)}%</td>
+          <td style="color:${r.rail12 < 11.4 ? 'var(--crit)' : 'var(--ok)'}; font-weight:600;">${r.rail12.toFixed(2)}V</td>
+          <td>${r.vcore.toFixed(3)}V</td>
+          <td>${r.memPct.toFixed(1)}%</td>
+          <td><span class="pill ${r.stress !== 'None' ? 'pill-blue' : ''}">${r.stress}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    // Crisp HiDPI Rolling 60s Smooth Canvas Chart
+    function drawChart() {
+      const canvas = document.getElementById('tempChart');
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+      const pad = { top: 14, right: 16, bottom: 26, left: 44 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      const cs = getComputedStyle(document.documentElement);
+      const borderCol = cs.getPropertyValue('--border').trim();
+      const textMuted = cs.getPropertyValue('--text-muted').trim();
+      const blueCol = cs.getPropertyValue('--accent').trim();
+      const tealCol = cs.getPropertyValue('--teal').trim();
+      const critCol = cs.getPropertyValue('--crit').trim();
+
+      const minY = 20, maxY = 110;
+      const mapX = i => pad.left + (i / (state.history.length - 1)) * plotW;
+      const mapY = v => pad.top + (1 - (v - minY) / (maxY - minY)) * plotH;
+
+      // Horizontal Gridlines
+      ctx.font = '11px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillStyle = textMuted;
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = 1;
+
+      [20, 40, 60, 80, 100].forEach(val => {
+        const y = Math.round(mapY(val)) + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(W - pad.right, y);
+        ctx.stroke();
+        ctx.fillText(`${val}°C`, 4, y + 4);
+      });
+
+      // 95°C Thermal Cutoff Threshold Dashed Line
+      const y95 = mapY(95);
+      ctx.save();
+      ctx.strokeStyle = critCol;
+      ctx.globalAlpha = 0.65;
+      ctx.setLineDash([6, 5]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y95);
+      ctx.lineTo(W - pad.right, y95);
+      ctx.stroke();
+      ctx.restore();
+
+      // X-axis time ticks
+      ctx.fillStyle = textMuted;
+      [0, 15, 30, 45, 59].forEach(idx => {
+        if (!state.history[idx]) return;
+        const x = mapX(idx);
+        const label = state.history[idx].time;
+        ctx.fillText(label, Math.min(W - 56, Math.max(pad.left, x - 22)), H - 6);
+      });
+
+      function drawSmoothSeries(key, color, fillAlpha) {
+        const pts = state.history.map((d, i) => ({ x: mapX(i), y: mapY(d[key]) }));
+
+        // Gradient Area Fill
+        const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
+        grad.addColorStop(0, color);
+        grad.addColorStop(1, 'transparent');
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) {
+          const xc = (pts[i - 1].x + pts[i].x) / 2;
+          const yc = (pts[i - 1].y + pts[i].y) / 2;
+          ctx.quadraticCurveTo(pts[i - 1].x, pts[i - 1].y, xc, yc);
+        }
+        ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+
+        // Stroke smooth line
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        // Fill underneath
+        ctx.lineTo(pts[pts.length - 1].x, pad.top + plotH);
+        ctx.lineTo(pts[0].x, pad.top + plotH);
+        ctx.closePath();
+        ctx.globalAlpha = fillAlpha;
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      drawSmoothSeries('gpuTemp', tealCol, 0.14);
+      drawSmoothSeries('cpuTemp', blueCol, 0.18);
+    }
+
+    // Navigation Tabs
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`view-${btn.dataset.view}`).classList.add('active');
+        if (btn.dataset.view === 'overview') setTimeout(drawChart, 20);
+      });
+    });
+
+    // Theme Switcher
+    const themeBtn = document.getElementById('themeToggleBtn');
+    themeBtn.addEventListener('click', () => {
+      state.theme = state.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', state.theme);
+      themeBtn.textContent = state.theme === 'light' ? 'โหมดมืด' : 'โหมดสว่าง';
+      drawChart();
+    });
+
+    // Stress Cards & Master Button
+    function syncStressButtons() {
+      const any = Object.values(state.stress).some(Boolean);
+      const master = document.getElementById('masterStressBtn');
+      master.textContent = any ? 'หยุด Stress Test ทั้งหมด' : 'เริ่ม Stress Test ทั้งหมด';
+      master.className = any ? 'btn btn-danger' : 'btn btn-primary';
+
+      document.querySelectorAll('.stress-card').forEach(card => {
+        const key = card.dataset.stress;
+        const on = state.stress[key];
+        card.classList.toggle('running', on);
+        document.getElementById(`hint-${key}`).textContent = on
+          ? 'กำลังทำงาน • กดเพื่อหยุด'
+          : 'พร้อมเริ่ม • กดเพื่อทดสอบ';
+      });
+    }
+
+    document.querySelectorAll('.stress-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const key = card.dataset.stress;
+        state.stress[key] = !state.stress[key];
+        syncStressButtons();
+      });
+    });
+
+    document.getElementById('masterStressBtn').addEventListener('click', () => {
+      const any = Object.values(state.stress).some(Boolean);
+      const next = !any;
+      state.stress.cpu = next;
+      state.stress.ram = next;
+      state.stress.gpu = next;
+      state.stress.storage = next;
+      syncStressButtons();
+    });
+
+    // Post-Mortem Scenario Renderer
+    function renderScenario(key) {
+      state.scenario = key;
+      const sc = SCENARIOS[key];
+      const card = document.getElementById('verdictCard');
+      card.className = `card verdict-card ${sc.severity}`;
+
+      const badge = document.getElementById('verdictBadge');
+      badge.className = `pill ${sc.badgeClass}`;
+      badge.textContent = sc.badge;
+
+      document.getElementById('verdictTitle').textContent = sc.title;
+      document.getElementById('verdictSummary').textContent = sc.summary;
+      document.getElementById('verdictRec').textContent = sc.rec;
+      document.getElementById('pmMinidump').textContent = sc.minidump;
+      document.getElementById('pmLastTelemetry').textContent = sc.lastTelemetry;
+
+      document.getElementById('pmEvidenceList').innerHTML = sc.evidence.map(e => `<li>${e}</li>`).join('');
+
+      const evWrap = document.getElementById('pmEventsList');
+      if (!sc.events.length) {
+        evWrap.innerHTML = `<div class="evidence-block" style="color:var(--ok);">ไม่พบเหตุการณ์ Critical Event ID 41, 1001, 18 หรือ 19 ในรอบ 7 วันที่ผ่านมา</div>`;
+      } else {
+        evWrap.innerHTML = sc.events.map(ev => `
+          <div class="event-item">
+            <div class="event-item-head">
+              <span style="color:var(--crit);">Event ID ${ev.id}</span>
+              <span style="color:var(--text-muted); font-weight:500;">${ev.provider} • ${ev.time}</span>
+            </div>
+            <div class="event-item-msg">${ev.msg}</div>
+          </div>
+        `).join('');
+      }
+    }
+
+    document.querySelectorAll('.scenario-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.scenario-chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        renderScenario(chip.dataset.scenario);
+      });
+    });
+
+    // Export JSON Report
+    document.getElementById('exportReportBtn').addEventListener('click', () => {
+      const payload = {
+        exportedAtUtc: new Date().toISOString(),
+        scenario: state.scenario,
+        diagnosis: SCENARIOS[state.scenario],
+        latestTelemetry: state.history[state.history.length - 1]
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `blackbox_report_${state.scenario}.json`;
+      a.click();
+    });
+
+    // Export Sample CSV
+    document.getElementById('downloadCsvBtn').addEventListener('click', () => {
+      const header = 'TimeLocal,CpuTempC,GpuTempC,CpuLoadPct,Rail12VV,VCoreV,MemUsagePct,ActiveStress\n';
+      const body = state.history.map(r => `${r.time},${r.cpuTemp},${r.gpuTemp},${r.cpuLoad},${r.rail12},${r.vcore},${r.memPct},${r.stress}`).join('\n');
+      const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'telemetry_blackbox_sample.csv';
+      a.click();
+    });
+
+    window.addEventListener('resize', drawChart);
+
+    // Boot
+    renderScenario('healthy');
+    updateDashboardUI(state.history[state.history.length - 1]);
+    drawChart();
+    setInterval(tickTelemetry, 1000);
+  </script>
+</body>
+</html>
